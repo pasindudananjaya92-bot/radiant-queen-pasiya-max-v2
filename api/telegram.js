@@ -4545,6 +4545,17 @@ bot.start(async (ctx) => {
   });
 
 
+  // Wave 44A — Code Lab (sandbox run + report)
+  bot.command(['codetest', 'codelab', 'runcode'], async (ctx) => {
+    try {
+      const { handleCodeLab } = await import('../lib/codeLab.js');
+      await handleCodeLab(ctx, ctx.message?.text || '');
+    } catch (e) {
+      console.error('codetest', e?.message || e);
+      try { await ctx.reply('Code Lab error: ' + (e?.message || e)); } catch (_) {}
+    }
+  });
+
   // Wave 43A — HQ image (Gemini, founder only)
   bot.command(['image', 'img', 'photohq'], async (ctx) => {
     try {
@@ -19179,6 +19190,16 @@ bot.command('commands', async (ctx) => {
     // Agent-1: NL → EXECUTE tools (founder private). Else Tool Awareness tip.
     try {
       if (ctx.chat?.type === 'private') {
+        // Wave 44A Code Lab NL
+        if (/^(?:codetest|codelab|code\s*lab|run\s+code|test\s+code)\b/i.test(String(text || '').trim())) {
+          try {
+            const { handleCodeLab } = await import('../lib/codeLab.js');
+            await handleCodeLab(ctx, text);
+            return;
+          } catch (labE) {
+            console.error('codelab nl', labE?.message || labE);
+          }
+        }
         // Wave 43A image NL / slash already handled by command; NL fallback
         if (/^(?:image|generate\s+image)\s+/i.test(String(text || '').trim())) {
           try {
