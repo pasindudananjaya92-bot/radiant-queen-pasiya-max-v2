@@ -4546,7 +4546,7 @@ bot.start(async (ctx) => {
 
 
   // Wave 44D — Code Lab Plus (chart/share/project/save/mcp)
-  bot.command(['chart', 'share', 'save', 'mycodes', 'mcp', 'lab44d', 'codehealth'], async (ctx) => {
+  bot.command(['chart', 'share', 'save', 'mycodes', 'mcp', 'lab44d', 'lab45', 'codehealth', 'codelimits', 'codeautorun', 'codeclean'], async (ctx) => {
     try {
       const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
       await tryHandle44d(ctx, ctx.message?.text || '');
@@ -19088,6 +19088,26 @@ bot.command('commands', async (ctx) => {
     const text = (ctx.message.text || '').trim();
     if (!text) return;
 
+    // ULTRA-EARLY Wave 44D1+45 — never let share/project/save/chart hit LLM
+    try {
+      if (
+        isAdmin(ctx) &&
+        /^(chart|share|save|mycodes|mcp|codehealth|lab44d|lab45|project|code\s*limits?|code\s*auto-?run|code\s*clean|code\s*manager)\b/i.test(
+          text
+        )
+      ) {
+        const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
+        const h = await tryHandle44d(ctx, text);
+        if (h) return;
+      }
+    } catch (eEarly) {
+      console.error('44d early', eEarly?.message || eEarly);
+      try {
+        await ctx.reply('Code Lab handler error: ' + (eEarly?.message || eEarly));
+      } catch (_) {}
+      return;
+    }
+
     // Never send founder GitHub upload captions to AI as "how to use git CLI"
     if (isAdmin(ctx) && /^(gh|ghpath|upload)\s+\S+/i.test(text)) {
       const m = text.match(/^(?:gh|ghpath|upload)\s+:?\s*(\S+)/i);
@@ -19211,7 +19231,7 @@ bot.command('commands', async (ctx) => {
     try {
       if (ctx.chat?.type === 'private') {
         // Wave 44D Code Lab Plus NL
-        if (/^(?:chart|share|save|mycodes|mcp|codehealth|lab44d|project)\b/i.test(String(text || '').trim())) {
+        if (/^(?:chart|share|save|mycodes|mcp|codehealth|lab44d|lab45|project|code\s*limits?|code\s*auto-?run|code\s*clean|code\s*manager)\b/i.test(String(text || '').trim())) {
           try {
             const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
             const h = await tryHandle44d(ctx, text);
