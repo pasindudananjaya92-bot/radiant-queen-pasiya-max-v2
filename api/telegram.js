@@ -4545,6 +4545,26 @@ bot.start(async (ctx) => {
   });
 
 
+  // Wave 44D — Code Lab Plus (chart/share/project/save/mcp)
+  bot.command(['chart', 'share', 'save', 'mycodes', 'mcp', 'lab44d', 'codehealth'], async (ctx) => {
+    try {
+      const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
+      await tryHandle44d(ctx, ctx.message?.text || '');
+    } catch (e) {
+      console.error('44d cmd', e?.message || e);
+      try { await ctx.reply('44D error: ' + (e?.message || e)); } catch (_) {}
+    }
+  });
+  // project is multi-word — handled in text NL + command project
+  bot.command(['project'], async (ctx) => {
+    try {
+      const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
+      await tryHandle44d(ctx, ctx.message?.text || '');
+    } catch (e) {
+      console.error('project cmd', e?.message || e);
+    }
+  });
+
   // Wave 44A — Code Lab (sandbox run + report)
   bot.command(['codetest', 'codetest2', 'codelab', 'runcode', 'judge', 'problem'], async (ctx) => {
     try {
@@ -19190,6 +19210,16 @@ bot.command('commands', async (ctx) => {
     // Agent-1: NL → EXECUTE tools (founder private). Else Tool Awareness tip.
     try {
       if (ctx.chat?.type === 'private') {
+        // Wave 44D Code Lab Plus NL
+        if (/^(?:chart|share|save|mycodes|mcp|codehealth|lab44d|project)\b/i.test(String(text || '').trim())) {
+          try {
+            const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
+            const h = await tryHandle44d(ctx, text);
+            if (h) return;
+          } catch (e44) {
+            console.error('44d nl', e44?.message || e44);
+          }
+        }
         // Wave 44A Code Lab NL
         if (/^(?:codetest2?|codelab|code\s*lab|judge|problem|run\s+code|test\s+code|run\s*tests?)\b/i.test(String(text || '').trim())) {
           try {
