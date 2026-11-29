@@ -4546,7 +4546,7 @@ bot.start(async (ctx) => {
 
 
   // Wave 44D — Code Lab Plus (chart/share/project/save/mcp)
-  bot.command(['chart', 'share', 'save', 'mycodes', 'mcp', 'lab44d', 'lab45', 'codehealth', 'codelimits', 'codeautorun', 'codeclean'], async (ctx) => {
+  bot.command(['chart', 'share', 'save', 'mycodes', 'mcp', 'lab44d', 'lab45', 'codehealth', 'codelimits', 'codeautorun', 'codeclean', 'mixpanel'], async (ctx) => {
     try {
       const { tryHandle44d } = await import('../lib/codeLabRouter44d.js');
       await tryHandle44d(ctx, ctx.message?.text || '');
@@ -19092,7 +19092,7 @@ bot.command('commands', async (ctx) => {
     try {
       if (
         isAdmin(ctx) &&
-        /^(chart|share|save|mycodes|mcp|codehealth|lab44d|lab45|project|code\s*limits?|code\s*auto-?run|code\s*clean|code\s*manager)\b/i.test(
+        /^(chart|share|save|mycodes|mcp|codehealth|lab44d|lab45|project|mixpanel|code\s*limits?|code\s*auto-?run|code\s*clean|code\s*manager)\b/i.test(
           text
         )
       ) {
