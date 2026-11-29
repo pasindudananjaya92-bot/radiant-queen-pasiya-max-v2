@@ -4546,7 +4546,7 @@ bot.start(async (ctx) => {
 
 
   // Wave 44A — Code Lab (sandbox run + report)
-  bot.command(['codetest', 'codelab', 'runcode'], async (ctx) => {
+  bot.command(['codetest', 'codetest2', 'codelab', 'runcode', 'judge', 'problem'], async (ctx) => {
     try {
       const { handleCodeLab } = await import('../lib/codeLab.js');
       await handleCodeLab(ctx, ctx.message?.text || '');
@@ -19191,7 +19191,7 @@ bot.command('commands', async (ctx) => {
     try {
       if (ctx.chat?.type === 'private') {
         // Wave 44A Code Lab NL
-        if (/^(?:codetest|codelab|code\s*lab|run\s+code|test\s+code)\b/i.test(String(text || '').trim())) {
+        if (/^(?:codetest2?|codelab|code\s*lab|judge|problem|run\s+code|test\s+code|run\s*tests?)\b/i.test(String(text || '').trim())) {
           try {
             const { handleCodeLab } = await import('../lib/codeLab.js');
             await handleCodeLab(ctx, text);
