@@ -1,9 +1,6 @@
 /**
- * Wave 47B — Meta WhatsApp Cloud API webhook
- * GET  = verification challenge
- * POST = inbound messages — handle FIRST, then 200 (so Vercel does not freeze early)
- *
- * Telegram api/telegram.js is NOT touched.
+ * Wave 47C — WhatsApp webhook + debug logs
+ * Process messages first, then 200.
  */
 import {
   verifyWebhookChallenge,
@@ -15,17 +12,25 @@ import {
 
 export const config = {
   api: {
-    bodyParser: false,
+    bodyParser: true,
   },
 };
 
-async function readRawBody(req) {
-  if (typeof req.body === 'string') return req.body;
-  if (Buffer.isBuffer(req.body)) return req.body.toString('utf8');
-  if (req.body && typeof req.body === 'object') return JSON.stringify(req.body);
-  const chunks = [];
-  for await (const chunk of req) chunks.push(chunk);
-  return Buffer.concat(chunks).toString('utf8');
+function parseBody(req, raw) {
+  if (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body)) {
+    return req.body;
+  }
+  if (typeof req.body === 'string') {
+    try {
+      return JSON.parse(req.body);
+    } catch (_) {}
+  }
+  if (raw && typeof raw === 'string') {
+    try {
+      return JSON.parse(raw);
+    } catch (_) {}
+  }
+  return {};
 }
 
 export default async function handler(req, res) {
@@ -46,39 +51,48 @@ export default async function handler(req, res) {
   }
 
   try {
-    const raw = await readRawBody(req);
+    console.log('WEBHOOK POST hit');
+    console.log('WEBHOOK BODY:', JSON.stringify(req.body));
+    console.log('WEBHOOK body type:', typeof req.body);
+
+    const cfg = waConfig();
+    console.log('WA CFG:', {
+      hasToken: !!cfg.token,
+      phoneId: cfg.phoneId,
+      founderPhone: cfg.founderPhone,
+      verifySet: !!cfg.verify,
+    });
+
+    const body = parseBody(req, typeof req.body === 'string' ? req.body : null);
+    console.log('PARSED keys:', Object.keys(body || {}));
+
+    // optional signature — skip hard fail if no secret
+    const rawForSig =
+      typeof req.body === 'string' ? req.body : JSON.stringify(body || {});
     const sig = req.headers['x-hub-signature-256'] || req.headers['X-Hub-Signature-256'];
-    if (!verifySignature(raw, sig)) {
-      const cfg = waConfig();
+    if (!verifySignature(rawForSig, sig)) {
       if (cfg.appSecret) {
+        console.log('WA bad signature');
         res.status(401).json({ error: 'bad signature' });
         return;
       }
     }
 
-    let body;
-    try {
-      body =
-        typeof req.body === 'object' && req.body && !Buffer.isBuffer(req.body)
-          ? req.body
-          : JSON.parse(raw || '{}');
-    } catch (_) {
-      body = {};
-    }
-
-    // Process messages BEFORE responding (Vercel freezes after res ends)
     const messages = extractInboundMessages(body);
+    console.log('MESSAGES COUNT:', messages.length);
+
     for (const m of messages) {
+      console.log('MSG FROM:', m.from, 'TEXT:', m.text);
       try {
         await handleWhatsAppText(m.from, m.text);
       } catch (e) {
-        console.error('wa handle', m.from, e?.message || e);
+        console.error('wa handle error', m.from, e?.message || e);
       }
     }
 
-    res.status(200).json({ ok: true });
+    res.status(200).json({ ok: true, handled: messages.length });
   } catch (e) {
-    console.error('whatsapp webhook', e?.message || e);
-    if (!res.headersSent) res.status(200).json({ ok: true });
+    console.error('whatsapp webhook error', e?.message || e);
+    if (!res.headersSent) res.status(200).json({ ok: true, error: String(e?.message || e) });
   }
 }
