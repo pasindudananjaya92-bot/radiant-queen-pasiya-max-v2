@@ -1,7 +1,7 @@
 /**
- * Wave 47 — Meta WhatsApp Cloud API webhook
+ * Wave 47B — Meta WhatsApp Cloud API webhook
  * GET  = verification challenge
- * POST = inbound messages
+ * POST = inbound messages — handle FIRST, then 200 (so Vercel does not freeze early)
  *
  * Telegram api/telegram.js is NOT touched.
  */
@@ -15,7 +15,7 @@ import {
 
 export const config = {
   api: {
-    bodyParser: false, // need raw body for signature (Vercel may still parse — we handle both)
+    bodyParser: false,
   },
 };
 
@@ -29,7 +29,6 @@ async function readRawBody(req) {
 }
 
 export default async function handler(req, res) {
-  // Webhook verification (Meta)
   if (req.method === 'GET') {
     const q = req.query || {};
     const v = verifyWebhookChallenge(q);
@@ -50,7 +49,6 @@ export default async function handler(req, res) {
     const raw = await readRawBody(req);
     const sig = req.headers['x-hub-signature-256'] || req.headers['X-Hub-Signature-256'];
     if (!verifySignature(raw, sig)) {
-      // If app secret set and bad sig — reject; if no secret, verifySignature returns true
       const cfg = waConfig();
       if (cfg.appSecret) {
         res.status(401).json({ error: 'bad signature' });
@@ -60,16 +58,15 @@ export default async function handler(req, res) {
 
     let body;
     try {
-      body = typeof req.body === 'object' && req.body && !Buffer.isBuffer(req.body)
-        ? req.body
-        : JSON.parse(raw || '{}');
+      body =
+        typeof req.body === 'object' && req.body && !Buffer.isBuffer(req.body)
+          ? req.body
+          : JSON.parse(raw || '{}');
     } catch (_) {
       body = {};
     }
 
-    // Always 200 quickly so Meta does not retry storm
-    res.status(200).json({ ok: true });
-
+    // Process messages BEFORE responding (Vercel freezes after res ends)
     const messages = extractInboundMessages(body);
     for (const m of messages) {
       try {
@@ -78,6 +75,8 @@ export default async function handler(req, res) {
         console.error('wa handle', m.from, e?.message || e);
       }
     }
+
+    res.status(200).json({ ok: true });
   } catch (e) {
     console.error('whatsapp webhook', e?.message || e);
     if (!res.headersSent) res.status(200).json({ ok: true });
